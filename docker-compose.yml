@@ -1,0 +1,119 @@
+version: '3.8'
+
+services:
+  ollama:
+    platform: linux/arm64
+    build:
+      context: .
+      dockerfile: Dockerfile
+      platforms:
+        - linux/arm64
+    image: ia-local/ollama-gemma3n:latest
+    container_name: ollama-gemma3n
+
+    # Configurações de recursos (8GB para testes no PC)
+    # Para Raspberry Pi 4 real: usar mem_limit: 3800m
+    mem_limit: 8000m
+    mem_reservation: 6000m
+    memswap_limit: 8000m
+    cpus: 4.0
+
+    # Portas
+    ports:
+      - "11434:11434" # Ollama API
+      - "8000:8000" # PetShop Agent API
+
+    # Volumes para persistência
+    volumes:
+      - ollama_data:/home/ollama/.ollama
+      - ./ollama-config.json:/home/ollama/config.json:ro
+      - ./agent_prompt.txt:/app/agent_prompt.txt
+
+    # Variáveis de ambiente
+    environment:
+      - OLLAMA_HOST=0.0.0.0:11434
+      - OLLAMA_MODELS=/home/ollama/.ollama/models
+      - OLLAMA_KEEP_ALIVE=5m
+      - OLLAMA_MAX_LOADED_MODELS=1
+      - OLLAMA_NUM_PARALLEL=1
+      - OLLAMA_MAX_QUEUE=4
+      - OLLAMA_MAX_VRAM=0
+      - OLLAMA_FLASH_ATTENTION=1
+      - WEBHOOK_URL=${WEBHOOK_URL:-}
+
+    # Política de restart
+    restart: unless-stopped
+
+    # Health check
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:11434/api/tags" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+    # Configurações de rede
+    networks:
+      - ia-local-network
+
+    # Labels para organização
+    labels:
+      - "com.ia-local.project=raspberry-pi-ai"
+      - "com.ia-local.model=gemma3n"
+      - "com.ia-local.service=ollama+agent"
+      - "com.ia-local.version=1.0"
+
+  # WAHA API - WhatsApp HTTP API (Container Separado)
+  waha:
+    image: devlikeapro/waha:latest
+    container_name: waha-api
+
+    # Recursos (1GB para WAHA)
+    mem_limit: 1000m
+    mem_reservation: 512m
+    cpus: 2.0
+
+    # Portas
+    ports:
+      - "3000:3000"
+
+    # Variáveis de ambiente
+    environment:
+      - WAHA_PRINT_QR=True
+      - WHATSAPP_API_PORT=3000
+      - WHATSAPP_API_HOSTNAME=0.0.0.0
+      # Credenciais do Dashboard e Swagger
+      - WAHA_DASHBOARD_USERNAME=admin
+      - WAHA_DASHBOARD_PASSWORD=admin
+      - WHATSAPP_SWAGGER_USERNAME=admin
+      - WHATSAPP_SWAGGER_PASSWORD=admin
+      # Chave de API fixa (opcional, mas bom para scripts)
+      - WAHA_API_KEY=secret_key_123
+      # Webhook para enviar mensagens para o agente (opcional agora)
+      # - WAHA_WEBHOOK_URL=http://ollama:8000/webhook
+
+      # Volumes
+    volumes:
+      - waha_data:/app/.sessions
+
+    # Restart policy
+    restart: unless-stopped
+
+    # Rede
+    networks:
+      - ia-local-network
+
+# Volumes nomeados para persistência
+volumes:
+  ollama_data:
+    driver: local
+    name: ollama_models
+  waha_data:
+    driver: local
+    name: waha_sessions
+
+# Rede dedicada
+networks:
+  ia-local-network:
+    driver: bridge
+    name: ia-local-net

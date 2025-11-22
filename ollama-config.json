@@ -1,0 +1,33 @@
+{
+  "models": {
+    "default": "gemma3n:e4b"
+  },
+  "server": {
+    "host": "0.0.0.0",
+    "port": 11434,
+    "timeout": 300,
+    "keep_alive": "5m"
+  },
+  "performance": {
+    "max_loaded_models": 1,
+    "num_parallel": 1,
+    "max_queue": 4,
+    "flash_attention": true,
+    "use_mmap": true,
+    "use_mlock": false,
+    "num_gpu": 0
+  },
+  "memory": {
+    "max_vram": 0,
+    "context_size": 2048,
+    "batch_size": 512,
+    "num_thread": 4
+  },
+  "inference": {
+    "temperature": 0.7,
+    "top_p": 0.9,
+    "top_k": 40,
+    "repeat_penalty": 1.1,
+    "num_predict": 128
+  }
+}
